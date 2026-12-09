@@ -48,6 +48,7 @@ php artisan wayfinder:generate            # regen TS route bindings (Vite plugin
 php artisan demo:reset                    # reset + reseed all demo tenants (also runs hourly via scheduler)
 php artisan demo:reset --tenant=1 --no-reseed
 php artisan material:recalculate-stock    # rebuild material stock from receipts
+php artisan inventory:backfill-sale-adjustments   # isi kartu stok penjualan lama dari audit_logs (--dry-run, --tenant=ID; idempoten)
 php artisan trial:send-reminders          # trial expiry emails (daily 09:00 via scheduler)
 ```
 

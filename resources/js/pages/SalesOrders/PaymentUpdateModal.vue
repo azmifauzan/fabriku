@@ -17,6 +17,13 @@
                     </div>
                 </div>
 
+                <p
+                    v-if="currentStatus === 'draft'"
+                    class="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200"
+                >
+                    Pesanan ini masih berstatus Draft. Mencatat pembayaran tidak otomatis mengurangi stok di rak sampai status pesanan diubah menjadi Dikonfirmasi lalu Selesai.
+                </p>
+
                 <div>
                     <label for="amount" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
                         Jumlah Dibayar <span class="text-red-600">*</span>
@@ -111,6 +118,7 @@ const props = defineProps<{
     salesOrderId: number;
     totalAmount: number;
     paidAmount: number;
+    currentStatus?: string;
 }>();
 
 const emit = defineEmits(['close']);

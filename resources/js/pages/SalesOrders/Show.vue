@@ -10,6 +10,37 @@
                     :back-link="{ href: '/sales-orders', text: 'Kembali ke Daftar Pesanan' }"
                 />
 
+                <div
+                    v-if="salesOrder.status === 'draft'"
+                    class="mb-6 flex flex-col gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-amber-700 dark:bg-amber-950/40"
+                    role="status"
+                >
+                    <div>
+                        <p class="text-sm font-semibold text-amber-900 dark:text-amber-200">
+                            {{
+                                salesOrder.payment_status === 'paid' || Number(salesOrder.paid_amount) > 0
+                                    ? 'Pesanan masih berstatus Draft (stok rak belum berkurang)'
+                                    : 'Pesanan berstatus Draft'
+                            }}
+                        </p>
+                        <p class="mt-1 text-sm text-amber-900 dark:text-amber-200">
+                            {{
+                                salesOrder.payment_status === 'paid' || Number(salesOrder.paid_amount) > 0
+                                    ? 'Pembayaran sudah tercatat, tetapi stok produk di rak belum dikunci maupun dikurangi selama status pesanan masih Draft. Ubah status ke Dikonfirmasi untuk mengunci stok, lalu Selesai untuk memotong stok fisik di rak.'
+                                    : 'Selama status masih Draft, stok produk di rak belum dikunci maupun dikurangi. Ubah status ke Dikonfirmasi untuk mereservasi stok, lalu Selesai saat pesanan tuntas agar stok rak berkurang.'
+                            }}
+                        </p>
+                    </div>
+                    <button
+                        v-if="allowedTransitions.length > 0"
+                        type="button"
+                        @click="showStatusModal = true"
+                        class="min-h-11 shrink-0 cursor-pointer rounded-md bg-amber-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-amber-800 focus:ring-2 focus:ring-amber-600 focus:ring-offset-2 focus:outline-none"
+                    >
+                        Update Status Sekarang
+                    </button>
+                </div>
+
                 <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
                     <!-- Order Details -->
                     <div class="space-y-6 lg:col-span-2">
@@ -483,6 +514,7 @@
             :sales-order-id="salesOrder.id"
             :total-amount="Number(salesOrder.total_amount)"
             :paid-amount="Number(salesOrder.paid_amount)"
+            :current-status="salesOrder.status"
             @close="showPaymentModal = false"
         />
 

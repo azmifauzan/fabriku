@@ -570,7 +570,7 @@ class SalesOrderController extends Controller
                     if (! empty($line['inventory_item_id'])) {
                         $inventoryItem = InventoryItem::lockForUpdate()->find($line['inventory_item_id']);
 
-                        if (! $inventoryItem?->deductStock((int) $line['quantity'])) {
+                        if (! $inventoryItem?->deductStock((int) $line['quantity'], $salesOrder)) {
                             throw new InsufficientStockException(
                                 "Stok tidak cukup untuk item {$inventoryItem?->sku} (butuh {$line['quantity']})."
                             );
@@ -587,7 +587,7 @@ class SalesOrderController extends Controller
                             $item = InventoryItem::lockForUpdate()->find($consumable->inventory_item_id);
                             $needed = $consumable->quantity * (int) $line['quantity'];
 
-                            if (! $item?->deductStock($needed)) {
+                            if (! $item?->deductStock($needed, $salesOrder, "Bahan pendukung layanan #{$salesOrder->order_number}")) {
                                 throw new InsufficientStockException(
                                     "Stok bahan pendukung tidak cukup untuk item {$item?->sku} (butuh {$needed})."
                                 );

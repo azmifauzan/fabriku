@@ -21,6 +21,9 @@ interface Adjustment {
     approved_by_user?: AdminUser;
     created_at: string;
     adjustment_label: string;
+    adjusted_by?: AdminUser | number | null;
+    sales_order_id?: number | null;
+    sales_order?: { id: number; order_number: string } | null;
 }
 
 interface Location {
@@ -78,9 +81,26 @@ const getAdjustmentTypeColor = (type: string) => {
             return 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400';
         case 'return':
             return 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/30 dark:text-cyan-400';
+        case 'sale':
+            return 'bg-rose-100 text-rose-800 dark:bg-rose-900/30 dark:text-rose-300';
+        case 'purchase':
+            return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300';
+        case 'production_entry':
+            return 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-300';
+        case 'transfer':
+            return 'bg-sky-100 text-sky-800 dark:bg-sky-900/30 dark:text-sky-300';
+        case 'merge':
+            return 'bg-teal-100 text-teal-800 dark:bg-teal-900/30 dark:text-teal-300';
         default:
             return 'bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-400';
     }
+};
+
+const getAdjustedByName = (adjustment: Adjustment): string | null => {
+    if (adjustment.adjusted_by && typeof adjustment.adjusted_by === 'object') {
+        return adjustment.adjusted_by.name;
+    }
+    return adjustment.adjusted_by_user?.name ?? null;
 };
 
 const getAdjustmentIcon = (quantity: number) => {
@@ -92,7 +112,7 @@ const getAdjustmentIcon = (quantity: number) => {
 
 <template>
     <AppLayout>
-        <Head :title="`Riwayat Adjustment - ${item.name}`" />
+        <Head :title="`Riwayat Pergerakan Stok - ${item.name}`" />
 
         <div class="px-6 py-6">
             <div class="mx-auto max-w-4xl">
@@ -108,7 +128,7 @@ const getAdjustmentIcon = (quantity: number) => {
 
                     <div class="flex items-start justify-between">
                         <div>
-                            <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Riwayat Adjustment Stock</h1>
+                            <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Riwayat Pergerakan Stok</h1>
                             <p class="mt-1 text-gray-600 dark:text-gray-400">{{ item.name }} ({{ item.sku }})</p>
                         </div>
                         <div class="text-right">
@@ -132,7 +152,7 @@ const getAdjustmentIcon = (quantity: number) => {
                             </p>
                         </div>
                         <div>
-                            <p class="text-xs text-gray-500 dark:text-gray-400">Total Adjustment</p>
+                            <p class="text-xs text-gray-500 dark:text-gray-400">Total Pergerakan</p>
                             <p class="mt-1 font-medium text-gray-900 dark:text-white">{{ adjustments.length }}</p>
                         </div>
                     </div>
@@ -141,12 +161,12 @@ const getAdjustmentIcon = (quantity: number) => {
                 <!-- Adjustment History -->
                 <div class="overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
                     <div class="border-b border-gray-200 px-6 py-4 dark:border-gray-700">
-                        <h2 class="font-semibold text-gray-900 dark:text-white">Riwayat Perubahan Stock</h2>
+                        <h2 class="font-semibold text-gray-900 dark:text-white">Kartu Stok dan Riwayat Perubahan</h2>
                     </div>
 
                     <div v-if="adjustments.length === 0" class="px-6 py-12 text-center">
                         <FileText class="mx-auto h-12 w-12 text-gray-400" />
-                        <p class="mt-4 text-gray-500 dark:text-gray-400">Belum ada riwayat adjustment</p>
+                        <p class="mt-4 text-gray-500 dark:text-gray-400">Belum ada pergerakan stok tercatat. Penjualan yang selesai dan penyesuaian stok akan muncul di sini.</p>
                     </div>
 
                     <div v-else class="divide-y divide-gray-200 dark:divide-gray-700">
@@ -176,6 +196,13 @@ const getAdjustmentIcon = (quantity: number) => {
                                             >
                                                 {{ adjustmentTypes[adjustment.adjustment_type] || adjustment.adjustment_type }}
                                             </span>
+                                            <Link
+                                                v-if="adjustment.sales_order"
+                                                :href="`/sales-orders/${adjustment.sales_order.id}`"
+                                                class="text-xs font-medium text-indigo-600 hover:underline focus:ring-2 focus:ring-indigo-500 focus:outline-none dark:text-indigo-400"
+                                            >
+                                                Lihat {{ adjustment.sales_order.order_number }}
+                                            </Link>
                                         </div>
                                         <p class="mt-1 font-medium text-gray-900 dark:text-white">
                                             {{ adjustment.reason }}
@@ -188,9 +215,9 @@ const getAdjustmentIcon = (quantity: number) => {
                                                 <Clock class="h-3 w-3" />
                                                 {{ formatDate(adjustment.created_at) }}
                                             </span>
-                                            <span v-if="adjustment.adjusted_by_user" class="flex items-center gap-1">
+                                            <span v-if="getAdjustedByName(adjustment)" class="flex items-center gap-1">
                                                 <User class="h-3 w-3" />
-                                                {{ adjustment.adjusted_by_user.name }}
+                                                {{ getAdjustedByName(adjustment) }}
                                             </span>
                                         </div>
                                     </div>

@@ -119,7 +119,7 @@ class SalesOrderObserver
                     }
 
                     // Reduce actual quantity (shipping the item)
-                    if (! $inventoryItem->deductStock($item->quantity)) {
+                    if (! $inventoryItem->deductStock($item->quantity, $salesOrder)) {
                         throw new InsufficientStockException(
                             "Stok fisik tidak cukup untuk item {$inventoryItem->sku} (butuh {$item->quantity}) pada pesanan {$salesOrder->order_number}."
                         );

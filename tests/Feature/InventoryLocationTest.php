@@ -302,7 +302,7 @@ it('location show page includes items', function () {
     InventoryItem::factory()
         ->for($this->tenant)
         ->for($location, 'inventoryLocation')
-        ->create(['product_name' => 'Test Item']);
+        ->create(['product_name' => 'Test Item', 'current_quantity' => 20, 'reserved_quantity' => 5]);
 
     $response = $this->get(route('inventory.locations.show', $location));
 
@@ -311,5 +311,8 @@ it('location show page includes items', function () {
         ->component('Inventory/Locations/Show')
         ->has('location.items', 1)
         ->where('location.items.0.name', 'Test Item')
+        ->where('location.items.0.current_stock', 20)
+        ->where('location.items.0.reserved_stock', 5)
+        ->where('location.items.0.available_stock', 15)
     );
 });

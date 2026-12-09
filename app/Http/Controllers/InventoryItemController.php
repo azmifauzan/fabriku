@@ -122,7 +122,7 @@ class InventoryItemController extends Controller
 
         return Inertia::render('Inventory/Items/Show', [
             'item' => $item,
-            'adjustmentTypes' => StockAdjustment::getAdjustmentTypes(),
+            'adjustmentTypes' => StockAdjustment::getManualAdjustmentTypes(),
             'locations' => $locations,
             'mergeCandidates' => $mergeCandidateQuery->get(['id', 'sku', 'product_name', 'current_quantity']),
         ]);
@@ -276,7 +276,7 @@ class InventoryItemController extends Controller
         $rules = [
             'type' => 'required|in:add,subtract,set',
             'quantity' => 'required|integer|min:0',
-            'adjustment_type' => 'required|in:'.implode(',', array_keys(StockAdjustment::getAdjustmentTypes())),
+            'adjustment_type' => 'required|in:'.implode(',', array_keys(StockAdjustment::getManualAdjustmentTypes())),
             'reason' => 'required|string|max:255',
             'notes' => 'nullable|string|max:1000',
         ];

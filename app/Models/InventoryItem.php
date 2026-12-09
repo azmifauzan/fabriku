@@ -237,15 +237,30 @@ class InventoryItem extends Model
         });
     }
 
-    public function deductStock(int $quantity): bool
+    public function deductStock(int $quantity, ?SalesOrder $salesOrder = null, ?string $reason = null): bool
     {
-        return DB::transaction(function () use ($quantity) {
+        return DB::transaction(function () use ($quantity, $salesOrder, $reason) {
             $item = self::lockForUpdate()->find($this->id);
             if ($item->current_quantity < $quantity) {
                 return false;
             }
 
+            $quantityBefore = (int) $item->current_quantity;
             $item->decrement('current_quantity', $quantity);
+
+            if ($salesOrder || $reason) {
+                StockAdjustment::create([
+                    'tenant_id' => $item->tenant_id,
+                    'inventory_item_id' => $item->id,
+                    'sales_order_id' => $salesOrder?->id,
+                    'adjustment_type' => StockAdjustment::TYPE_SALE,
+                    'quantity_before' => $quantityBefore,
+                    'quantity_after' => $quantityBefore - $quantity,
+                    'adjustment_quantity' => -$quantity,
+                    'reason' => $reason ?? "Penjualan #{$salesOrder->order_number}",
+                    'adjusted_by' => auth()->id(),
+                ]);
+            }
 
             return true;
         });

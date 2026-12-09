@@ -165,7 +165,7 @@ const productionUnit = () => {
                             class="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 shadow-sm transition-all hover:bg-gray-50 sm:px-4 sm:py-2.5 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
                         >
                             <History class="h-4 w-4" />
-                            Riwayat
+                            Kartu Stok
                         </Link>
                         <button
                             @click="showTransferModal = true"

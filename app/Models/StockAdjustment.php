@@ -33,9 +33,12 @@ class StockAdjustment extends Model
 
     public const TYPE_MERGE = 'merge';
 
+    public const TYPE_SALE = 'sale';
+
     protected $fillable = [
         'tenant_id',
         'inventory_item_id',
+        'sales_order_id',
         'adjustment_type',
         'batch_id',
         'quantity_before',
@@ -63,10 +66,10 @@ class StockAdjustment extends Model
         static::addGlobalScope(new TenantScope);
 
         static::creating(function (StockAdjustment $adjustment) {
-            if (! $adjustment->tenant_id) {
+            if (! $adjustment->tenant_id && auth()->check()) {
                 $adjustment->tenant_id = auth()->user()->tenant_id;
             }
-            if (! $adjustment->adjusted_by) {
+            if (! $adjustment->adjusted_by && auth()->check()) {
                 $adjustment->adjusted_by = auth()->id();
             }
         });
@@ -81,6 +84,11 @@ class StockAdjustment extends Model
     public function inventoryItem(): BelongsTo
     {
         return $this->belongsTo(InventoryItem::class);
+    }
+
+    public function salesOrder(): BelongsTo
+    {
+        return $this->belongsTo(SalesOrder::class);
     }
 
     public function adjustedBy(): BelongsTo
@@ -122,6 +130,7 @@ class StockAdjustment extends Model
             self::TYPE_PRODUCTION_ENTRY => 'Hasil Produksi',
             self::TYPE_TRANSFER => 'Transfer Lokasi',
             self::TYPE_MERGE => 'Penggabungan Item',
+            self::TYPE_SALE => 'Penjualan',
             default => ucfirst($this->adjustment_type),
         };
     }
@@ -139,6 +148,19 @@ class StockAdjustment extends Model
             self::TYPE_PRODUCTION_ENTRY => 'Hasil Produksi',
             self::TYPE_TRANSFER => 'Transfer Lokasi',
             self::TYPE_MERGE => 'Penggabungan Item',
+            self::TYPE_SALE => 'Penjualan',
+        ];
+    }
+
+    public static function getManualAdjustmentTypes(): array
+    {
+        return [
+            self::TYPE_OPENING_BALANCE => 'Stock Awal',
+            self::TYPE_CORRECTION => 'Koreksi',
+            self::TYPE_DAMAGE => 'Rusak',
+            self::TYPE_LOSS => 'Hilang',
+            self::TYPE_FOUND => 'Ditemukan',
+            self::TYPE_RETURN => 'Retur',
         ];
     }
 }

@@ -2,12 +2,15 @@
 import AppLayout from '@/layouts/AppLayout.vue';
 import { formatNumber } from '@/lib/utils';
 import { Head, Link } from '@inertiajs/vue3';
+import { computed } from 'vue';
 
 interface InventoryItem {
     id: number;
     sku: string;
     name: string;
     current_stock: number;
+    reserved_stock?: number;
+    available_stock?: number;
     quality_grade: string;
     status: string;
     image_url?: string;
@@ -34,6 +37,19 @@ interface Props {
 }
 
 const props = defineProps<Props>();
+
+const normalizeName = (name: string) => name.trim().toLowerCase();
+
+const duplicateProductNames = computed(() => {
+    const counts = new Map<string, number>();
+    for (const item of props.location.items ?? []) {
+        const key = normalizeName(item.name);
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return new Set([...counts].filter(([, count]) => count > 1).map(([key]) => key));
+});
+
+const isDuplicateName = (item: InventoryItem) => duplicateProductNames.value.has(normalizeName(item.name));
 
 const capacityPercentage = () => {
     if (!props.location.capacity) return 0;
@@ -181,6 +197,13 @@ const capacityPercentage = () => {
                 <div v-if="location.items && location.items.length > 0" class="mt-6 overflow-hidden rounded-lg bg-white shadow-sm dark:bg-gray-800">
                     <div class="border-b border-gray-200 p-6 dark:border-gray-700">
                         <h3 class="text-lg font-medium text-gray-900 dark:text-gray-100">Items di Lokasi Ini</h3>
+                        <p
+                            v-if="duplicateProductNames.size > 0"
+                            class="mt-3 rounded-lg border border-sky-300 bg-sky-50 p-3 text-sm text-sky-900 dark:border-sky-700 dark:bg-sky-950/40 dark:text-sky-200"
+                        >
+                            Terdapat beberapa SKU dengan nama produk yang sama di lokasi ini. Pemotongan pesanan hanya berlaku pada SKU yang dipilih.
+                            Buka detail item dan gunakan fitur Gabung Item bila ingin menyatukan stoknya.
+                        </p>
                     </div>
 
                     <!-- Mobile: card list -->
@@ -213,11 +236,25 @@ const capacityPercentage = () => {
                             <div class="min-w-0 flex-1">
                                 <p class="truncate text-sm font-medium text-gray-900 dark:text-white">{{ item.name }}</p>
                                 <p class="text-xs text-gray-500 dark:text-gray-400">{{ item.sku }}</p>
-                                <div class="mt-1 flex items-center gap-2">
+                                <span
+                                    v-if="isDuplicateName(item)"
+                                    class="mt-1 inline-block rounded bg-sky-100 px-1.5 py-0.5 text-xs font-medium text-sky-900 dark:bg-sky-900/40 dark:text-sky-200"
+                                    >Nama sama, SKU berbeda</span
+                                >
+                                <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                                     <span class="text-xs text-gray-600 dark:text-gray-400"
-                                        >Stok: <strong>{{ formatNumber(item.current_stock) }}</strong></span
+                                        >Fisik: <strong>{{ formatNumber(item.current_stock) }}</strong></span
                                     >
-                                    <span class="text-xs text-gray-400">·</span>
+                                    <span
+                                        class="text-xs"
+                                        :class="(item.reserved_stock ?? 0) > 0 ? 'font-medium text-amber-700 dark:text-amber-400' : 'text-gray-600 dark:text-gray-400'"
+                                        >Reservasi: {{ formatNumber(item.reserved_stock ?? 0) }}</span
+                                    >
+                                    <span class="text-xs text-gray-600 dark:text-gray-400"
+                                        >Tersedia: {{ formatNumber(item.available_stock ?? item.current_stock) }}</span
+                                    >
+                                </div>
+                                <div class="mt-1 flex items-center gap-2">
                                     <span class="text-xs text-gray-600 capitalize dark:text-gray-400">{{ item.status }}</span>
                                 </div>
                             </div>
@@ -237,7 +274,13 @@ const capacityPercentage = () => {
                                         Nama
                                     </th>
                                     <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
-                                        Stok
+                                        Stok Fisik
+                                    </th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
+                                        Terreservasi
+                                    </th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
+                                        Tersedia
                                     </th>
                                     <th class="px-6 py-3 text-left text-xs font-medium tracking-wider text-gray-500 uppercase dark:text-gray-400">
                                         Status
@@ -277,9 +320,23 @@ const capacityPercentage = () => {
                                     <td class="px-6 py-4 text-sm text-gray-900 dark:text-white">
                                         <p class="font-medium">{{ item.name }}</p>
                                         <p class="text-xs text-gray-500 dark:text-gray-400">{{ item.sku }}</p>
+                                        <span
+                                            v-if="isDuplicateName(item)"
+                                            class="mt-1 inline-block rounded bg-sky-100 px-1.5 py-0.5 text-xs font-medium text-sky-900 dark:bg-sky-900/40 dark:text-sky-200"
+                                            >Nama sama, SKU berbeda</span
+                                        >
                                     </td>
                                     <td class="px-6 py-4 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400">
                                         {{ formatNumber(item.current_stock) }}
+                                    </td>
+                                    <td
+                                        class="px-6 py-4 text-sm whitespace-nowrap"
+                                        :class="(item.reserved_stock ?? 0) > 0 ? 'font-medium text-amber-700 dark:text-amber-400' : 'text-gray-600 dark:text-gray-400'"
+                                    >
+                                        {{ formatNumber(item.reserved_stock ?? 0) }}
+                                    </td>
+                                    <td class="px-6 py-4 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400">
+                                        {{ formatNumber(item.available_stock ?? item.current_stock) }}
                                     </td>
                                     <td class="px-6 py-4 text-sm whitespace-nowrap text-gray-600 dark:text-gray-400">
                                         {{ item.status }}

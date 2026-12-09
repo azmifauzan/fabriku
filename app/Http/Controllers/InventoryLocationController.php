@@ -64,6 +64,8 @@ class InventoryLocationController extends Controller
             'sku' => $item->sku,
             'name' => $item->product_name,
             'current_stock' => $item->current_quantity,
+            'reserved_stock' => $item->reserved_quantity,
+            'available_stock' => $item->available_stock,
             'quality_grade' => $item->quality_grade,
             'status' => $item->status,
             'image_url' => $item->image_url,

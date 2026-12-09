@@ -313,8 +313,13 @@ class InventoryService
     public function getAdjustmentHistory(InventoryItem $item): Collection
     {
         return $item->stockAdjustments()
-            ->with(['adjustedBy', 'approvedBy'])
+            ->with([
+                'adjustedBy:id,name',
+                'approvedBy:id,name',
+                'salesOrder' => fn ($query) => $query->withTrashed()->select('id', 'order_number'),
+            ])
             ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->get();
     }
 
