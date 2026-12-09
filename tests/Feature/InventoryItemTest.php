@@ -269,11 +269,94 @@ it('identifies low stock items correctly', function () {
         ->for($this->productionOrder)
         ->create([
             'current_quantity' => 50,
+            'reserved_quantity' => 0,
             'minimum_stock' => 10,
         ]);
 
     expect($lowStockItem->is_low_stock)->toBeTrue();
     expect($normalStockItem->is_low_stock)->toBeFalse();
+});
+
+it('counts reserved stock and skips rows that should never raise a restock alert', function () {
+    $make = fn (array $attributes) => InventoryItem::factory()
+        ->for($this->tenant)
+        ->for($this->location, 'inventoryLocation')
+        ->for($this->productionOrder)
+        ->create([
+            'current_quantity' => 20,
+            'reserved_quantity' => 0,
+            'minimum_stock' => 10,
+            'status' => 'available',
+            'is_open_order' => false,
+            ...$attributes,
+        ]);
+
+    $healthy = $make([]);
+    $lowAfterReservation = $make(['reserved_quantity' => 12]);
+    $noMinimum = $make(['current_quantity' => 0, 'minimum_stock' => 0]);
+    $openOrder = $make(['current_quantity' => 0, 'is_open_order' => true]);
+    $damaged = $make(['current_quantity' => 1, 'status' => 'damaged']);
+
+    expect(InventoryItem::lowStock()->pluck('id')->all())->toBe([$lowAfterReservation->id])
+        ->and(InventoryItem::outOfStock()->pluck('id')->all())->toBe([$noMinimum->id])
+        ->and($lowAfterReservation->isLowStock())->toBeTrue()
+        ->and($healthy->isLowStock())->toBeFalse()
+        ->and($noMinimum->isLowStock())->toBeFalse()
+        ->and($openOrder->isLowStock())->toBeFalse()
+        ->and($damaged->isLowStock())->toBeFalse();
+});
+
+it('filters the items list by stock level and reports restock counts', function () {
+    $make = fn (int $current, int $minimum) => InventoryItem::factory()
+        ->for($this->tenant)
+        ->for($this->location, 'inventoryLocation')
+        ->for($this->productionOrder)
+        ->create([
+            'current_quantity' => $current,
+            'reserved_quantity' => 0,
+            'minimum_stock' => $minimum,
+            'status' => 'available',
+        ]);
+
+    $low = $make(3, 5);
+    $empty = $make(0, 0);
+    $make(50, 5);
+
+    $this->get('/inventory/items?stock_level=low')
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('items.data', 1)
+            ->where('items.data.0.id', $low->id)
+            ->where('items.data.0.is_low_stock', true)
+            ->where('filters.stock_level', 'low')
+            ->where('stats.low_stock_count', 1)
+            ->where('stats.out_of_stock_count', 1)
+        );
+
+    $this->get('/inventory/items?stock_level=out')
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('items.data', 1)
+            ->where('items.data.0.id', $empty->id)
+        );
+
+    $this->get('/inventory/items')
+        ->assertInertia(fn (AssertableInertia $page) => $page->has('items.data', 3));
+});
+
+it('shares the restock count for the sidebar badge', function () {
+    InventoryItem::factory()
+        ->for($this->tenant)
+        ->for($this->location, 'inventoryLocation')
+        ->for($this->productionOrder)
+        ->create(['current_quantity' => 2, 'reserved_quantity' => 0, 'minimum_stock' => 5, 'status' => 'available']);
+
+    $otherTenant = Tenant::factory()->create();
+    InventoryItem::factory()
+        ->for($otherTenant)
+        ->for(InventoryLocation::factory()->for($otherTenant), 'inventoryLocation')
+        ->create(['current_quantity' => 0, 'reserved_quantity' => 0, 'minimum_stock' => 5, 'status' => 'available']);
+
+    $this->get('/inventory/items')
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('low_stock_count', 1));
 });
 
 it('calculates available stock correctly', function () {

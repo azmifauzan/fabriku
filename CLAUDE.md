@@ -121,7 +121,7 @@ Always check the actual migration file for the source of truth. `.github/COLUMN-
 - `unit_cost`, `selling_price`, `quality_grade`, `status` (enum: `available` / `reserved` / `damaged` / `expired`)
 - `expired_date` (nullable, food category)
 - Available stock = `current_quantity - reserved_quantity` (use `$item->available_stock` accessor).
-- Low stock = `(current_quantity - reserved_quantity) <= minimum_stock` (or `InventoryItem::lowStock()` scope which uses `current_quantity <= minimum_stock` — note the scope does NOT subtract reserved).
+- Low stock ("Perlu Restock") = `InventoryItem::lowStock()` scope / `isLowStock()` — single definition used by Items filter (`?stock_level=low`), all dashboards, sidebar badge (shared prop `low_stock_count`) and the AI assistant: `minimum_stock > 0` AND not `is_open_order` AND status not `damaged`/`expired` AND `(current_quantity - reserved_quantity) <= minimum_stock`. `minimum_stock = 0` means "no alert" (otherwise every sold-out batch row alerts forever). `outOfStock()` (`?stock_level=out`) = available <= 0, ignores `minimum_stock`. Don't hand-write low-stock `whereRaw` again. (`ReportController` inventory report still has its own older status bucketing.)
 
 **`inventory_locations`**: `code`, `name`, `capacity` (nullable=unlimited), `is_active` (boolean), `zone`, `rack`, `type`, `temperature_min`/`max`.
 

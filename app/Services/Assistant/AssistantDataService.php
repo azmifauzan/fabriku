@@ -32,7 +32,7 @@ class AssistantDataService
             'inventory' => [
                 'total_items' => InventoryItem::count(),
                 'total_quantity' => InventoryItem::sum('current_quantity'),
-                'low_stock' => InventoryItem::whereRaw('(current_quantity - reserved_quantity) <= minimum_stock')->count(),
+                'low_stock' => InventoryItem::lowStock()->count(),
             ],
             'sales_this_month' => [
                 'total_amount' => SalesOrder::whereMonth('order_date', now()->month)
@@ -119,7 +119,7 @@ class AssistantDataService
      */
     public function getLowStockInventory(int $limit = 10): array
     {
-        return InventoryItem::whereRaw('(current_quantity - reserved_quantity) <= minimum_stock')
+        return InventoryItem::lowStock()
             ->select('id', 'sku', 'product_name', 'current_quantity', 'reserved_quantity', 'minimum_stock')
             ->orderByRaw('(current_quantity - reserved_quantity) - minimum_stock ASC')
             ->limit($limit)

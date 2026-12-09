@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\AdminUser;
+use App\Models\InventoryItem;
 use App\Models\SystemSetting;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -98,6 +99,10 @@ class HandleInertiaRequests extends Middleware
                 'logo' => $tenantId ? SystemSetting::get('company_logo', null, $tenantId) : null,
                 'company_name' => $tenantId ? SystemSetting::get('company_name', null, $tenantId) : null,
             ] : null,
+            // Sidebar restock badge; closure so the count only runs when the prop is sent.
+            'low_stock_count' => fn (): ?int => $tenant && ($user->isAdmin() || $user->hasPermission('inventory.view'))
+                ? InventoryItem::query()->lowStock()->count()
+                : null,
             'flash' => [
                 'success' => $request->session()->get('success'),
                 'error' => $request->session()->get('error'),

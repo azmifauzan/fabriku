@@ -255,16 +255,19 @@ const fmt = (value: number) => 'Rp ' + Number(value).toLocaleString('id-ID', { m
                                     {{ formatNumber(stats.low_stock_count) }}
                                 </span>
                             </h2>
-                            <Link href="/inventory/items" class="text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+                            <Link
+                                href="/inventory/items?stock_level=low"
+                                class="text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
                                 >Lihat semua</Link
                             >
                         </div>
                         <div v-if="lowStockItems.length === 0" class="py-12 text-center text-sm text-gray-400">Semua stok produk jadi aman</div>
                         <div v-else class="space-y-3">
-                            <div
+                            <Link
                                 v-for="item in lowStockItems"
                                 :key="item.id"
-                                class="flex items-center justify-between gap-3 rounded-xl border border-orange-50 bg-orange-50/20 px-4 py-3 dark:border-orange-950/20 dark:bg-orange-950/5"
+                                :href="`/inventory/items/${item.id}`"
+                                class="flex items-center justify-between gap-3 rounded-xl border border-orange-50 bg-orange-50/20 px-4 py-3 transition-colors hover:bg-orange-50 dark:border-orange-950/20 dark:bg-orange-950/5 dark:hover:bg-orange-950/20"
                             >
                                 <div class="min-w-0">
                                     <p class="truncate text-sm font-bold text-gray-800 dark:text-gray-200">{{ item.product_name }}</p>
@@ -276,7 +279,7 @@ const fmt = (value: number) => 'Rp ' + Number(value).toLocaleString('id-ID', { m
                                     </p>
                                     <p class="text-xs font-medium text-gray-400">min. {{ formatNumber(item.minimum_stock) }}</p>
                                 </div>
-                            </div>
+                            </Link>
                         </div>
                     </div>
 

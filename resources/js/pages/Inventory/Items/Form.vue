@@ -62,6 +62,7 @@ interface Item {
     target_quantity: number;
     current_stock: number;
     reserved_stock: number;
+    minimum_stock?: number;
     unit_cost: string;
     selling_price: string;
     is_open_order?: boolean;
@@ -103,6 +104,7 @@ const form = useForm({
     inventory_location_id: props.item?.inventory_location_id || null,
     target_quantity: props.item?.target_quantity || 0,
     current_stock: props.item?.current_stock || 0,
+    minimum_stock: props.item?.minimum_stock ?? 0,
     locations: (isEditing ? [] : [{ location_id: null, quantity: 0 }]) as LocationSplit[],
     unit_cost: props.item?.unit_cost || '0',
     selling_price: props.item?.selling_price || '0',
@@ -653,6 +655,29 @@ const addCategory = async () => {
                                 {{ form.errors.current_stock }}
                             </p>
                         </div>
+
+                        <div>
+                            <label for="minimum_stock" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Stok Minimum</label>
+                            <div class="relative">
+                                <input
+                                    id="minimum_stock"
+                                    v-model.number="form.minimum_stock"
+                                    type="number"
+                                    min="0"
+                                    class="w-full rounded-lg border border-gray-300 px-4 py-2.5 pr-16 text-sm shadow-sm transition-all focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+                                    :class="{ 'border-red-300': form.errors.minimum_stock }"
+                                />
+                                <span class="absolute top-1/2 right-3 -translate-y-1/2 text-sm text-gray-500 dark:text-gray-400">
+                                    {{ productionUnit }}
+                                </span>
+                            </div>
+                            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                Muncul peringatan "Perlu Restock" saat stok tersedia sampai angka ini. Isi 0 untuk mematikan.
+                            </p>
+                            <p v-if="form.errors.minimum_stock" class="mt-1 text-sm text-red-600 dark:text-red-400">
+                                {{ form.errors.minimum_stock }}
+                            </p>
+                        </div>
                     </div>
                 </div>
 
@@ -715,7 +740,11 @@ const addCategory = async () => {
 
                         <div class="md:col-span-2">
                             <label class="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300">
-                                <input v-model="form.is_open_order" type="checkbox" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
+                                <input
+                                    v-model="form.is_open_order"
+                                    type="checkbox"
+                                    class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                                />
                                 Open order (dibuat setelah pesanan masuk, tanpa stok)
                             </label>
                             <div v-if="form.is_open_order" class="mt-3 max-w-xs">

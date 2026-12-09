@@ -59,9 +59,7 @@ class DashboardController extends Controller
                 ->whereColumn('stock_quantity', '<=', 'min_stock')
                 ->count(),
             'total_inventory' => InventoryItem::query()->sum('current_quantity'),
-            'low_stock_inventory' => InventoryItem::query()
-                ->whereColumn('current_quantity', '<=', 'minimum_stock')
-                ->count(),
+            'low_stock_inventory' => InventoryItem::query()->lowStock()->count(),
             'total_sales_month' => SalesOrder::query()
                 ->whereMonth('order_date', now()->month)
                 ->whereYear('order_date', now()->year)
@@ -159,7 +157,8 @@ class DashboardController extends Controller
             ->get();
 
         $lowStockInventory = InventoryItem::query()
-            ->whereColumn('current_quantity', '<=', 'minimum_stock')
+            ->lowStock()
+            ->orderByRaw('(current_quantity - reserved_quantity) - minimum_stock')
             ->select('id', 'sku', 'product_name', 'current_quantity', 'reserved_quantity', 'minimum_stock')
             ->limit(5)
             ->get();
@@ -225,10 +224,10 @@ class DashboardController extends Controller
             'total_available' => InventoryItem::query()->sum(DB::raw('CASE WHEN current_quantity > reserved_quantity THEN current_quantity - reserved_quantity ELSE 0 END')),
             'total_value' => InventoryItem::query()->sum(DB::raw('current_quantity * unit_cost')),
             'low_stock_count' => InventoryItem::query()
-                ->whereRaw('(current_quantity - reserved_quantity) > 0')
-                ->whereRaw('(current_quantity - reserved_quantity) <= minimum_stock')
+                ->lowStock()
+                ->whereColumn('current_quantity', '>', 'reserved_quantity')
                 ->count(),
-            'out_of_stock_count' => InventoryItem::query()->where('current_quantity', 0)->count(),
+            'out_of_stock_count' => InventoryItem::query()->outOfStock()->count(),
         ];
 
         return Inertia::render('Dashboard', [
@@ -267,11 +266,8 @@ class DashboardController extends Controller
                 ->whereYear('order_date', $thisYear)
                 ->count(),
             'total_inventory_items' => InventoryItem::query()->count(),
-            'low_stock_count' => InventoryItem::query()
-                ->whereRaw('(current_quantity - reserved_quantity) <= minimum_stock')
-                ->whereRaw('(current_quantity - reserved_quantity) >= 0')
-                ->count(),
-            'out_of_stock_count' => InventoryItem::query()->where('current_quantity', 0)->count(),
+            'low_stock_count' => InventoryItem::query()->lowStock()->count(),
+            'out_of_stock_count' => InventoryItem::query()->outOfStock()->count(),
             'inventory_value' => auth()->user()->tenant->usesStockSalesOnly() ? null : InventoryItem::query()->sum(DB::raw('current_quantity * unit_cost')),
             'outstanding_receivables' => SalesOrder::query()
                 ->where('payment_status', '!=', 'paid')
@@ -307,7 +303,8 @@ class DashboardController extends Controller
             ->get();
 
         $lowStockItems = InventoryItem::query()
-            ->whereRaw('(current_quantity - reserved_quantity) <= minimum_stock')
+            ->lowStock()
+            ->orderByRaw('(current_quantity - reserved_quantity) - minimum_stock')
             ->select('id', 'sku', 'product_name', 'current_quantity', 'reserved_quantity', 'minimum_stock')
             ->limit(10)
             ->get();
@@ -353,11 +350,8 @@ class DashboardController extends Controller
                 ->whereYear('order_date', $thisYear)
                 ->count(),
             'total_inventory_items' => InventoryItem::query()->count(),
-            'low_stock_count' => InventoryItem::query()
-                ->whereRaw('(current_quantity - reserved_quantity) <= minimum_stock')
-                ->whereRaw('(current_quantity - reserved_quantity) >= 0')
-                ->count(),
-            'out_of_stock_count' => InventoryItem::query()->where('current_quantity', 0)->count(),
+            'low_stock_count' => InventoryItem::query()->lowStock()->count(),
+            'out_of_stock_count' => InventoryItem::query()->outOfStock()->count(),
             'inventory_value' => InventoryItem::query()->sum(DB::raw('current_quantity * unit_cost')),
             'production_today' => (int) StockAdjustment::query()
                 ->where('adjustment_type', StockAdjustment::TYPE_PRODUCTION_ENTRY)
@@ -396,7 +390,8 @@ class DashboardController extends Controller
             ->get();
 
         $lowStockItems = InventoryItem::query()
-            ->whereRaw('(current_quantity - reserved_quantity) <= minimum_stock')
+            ->lowStock()
+            ->orderByRaw('(current_quantity - reserved_quantity) - minimum_stock')
             ->select('id', 'sku', 'product_name', 'current_quantity', 'reserved_quantity', 'minimum_stock')
             ->limit(5)
             ->get();

@@ -686,7 +686,8 @@ const getStatusBadgeClass = (status: string) => {
                                 <div class="flex items-end justify-between text-sm">
                                     <span class="text-gray-500 dark:text-gray-400">{{ formatNumber(location.item_count) }} items</span>
                                     <span v-if="!location.is_unlimited" class="text-gray-900 dark:text-white">
-                                        {{ formatNumber(location.used_capacity) }} / {{ location.capacity === null ? '—' : formatNumber(location.capacity) }}
+                                        {{ formatNumber(location.used_capacity) }} /
+                                        {{ location.capacity === null ? '—' : formatNumber(location.capacity) }}
                                     </span>
                                 </div>
                                 <div
@@ -760,10 +761,11 @@ const getStatusBadgeClass = (status: string) => {
                                 <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Inventory Low Stock</h3>
                             </div>
                             <div class="space-y-3">
-                                <div
+                                <Link
                                     v-for="item in lowStockInventory"
                                     :key="item.id"
-                                    class="flex items-center justify-between border-b border-gray-200 pb-3 last:border-0 dark:border-gray-700"
+                                    :href="`/inventory/items/${item.id}`"
+                                    class="flex items-center justify-between border-b border-gray-200 pb-3 last:border-0 hover:opacity-80 dark:border-gray-700"
                                 >
                                     <div class="min-w-0 flex-1">
                                         <p class="truncate text-sm font-medium text-gray-900 dark:text-white">
@@ -777,10 +779,13 @@ const getStatusBadgeClass = (status: string) => {
                                         </p>
                                         <p class="text-xs text-gray-500 dark:text-gray-400">Min: {{ formatNumber(item.minimum_stock) }} pcs</p>
                                     </div>
-                                </div>
+                                </Link>
                             </div>
                             <div class="mt-4">
-                                <Link href="/inventory/items" class="text-sm text-indigo-600 hover:text-indigo-500 dark:text-indigo-400">
+                                <Link
+                                    href="/inventory/items?stock_level=low"
+                                    class="text-sm text-indigo-600 hover:text-indigo-500 dark:text-indigo-400"
+                                >
                                     Lihat Semua Inventory →
                                 </Link>
                             </div>

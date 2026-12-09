@@ -4,8 +4,8 @@ import QrScanner from '@/components/QrScanner.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { formatNumber } from '@/lib/utils';
 import { Head, Link, router } from '@inertiajs/vue3';
-import { Edit, Eye, History, RefreshCw } from 'lucide-vue-next';
-import { ref } from 'vue';
+import { AlertTriangle, Edit, Eye, History, RefreshCw } from 'lucide-vue-next';
+import { computed, ref } from 'vue';
 import AdjustStockModal from './AdjustStockModal.vue';
 
 interface Item {
@@ -18,6 +18,9 @@ interface Item {
     };
     current_stock: number;
     reserved_stock: number;
+    minimum_stock: number;
+    is_low_stock: boolean;
+    is_open_order?: boolean;
     target_quantity?: number;
     unit_cost: number;
     selling_price: number;
@@ -45,6 +48,7 @@ interface PaginatedItems {
     last_page: number;
     per_page: number;
     total: number;
+    links: { url: string | null; label: string; active: boolean }[];
 }
 
 interface Props {
@@ -54,8 +58,13 @@ interface Props {
         status?: string;
         category_id?: number | string;
         location_id?: number;
+        stock_level?: string;
     };
     categories: Category[];
+    stats: {
+        low_stock_count: number;
+        out_of_stock_count: number;
+    };
 }
 
 const props = defineProps<Props>();
@@ -63,6 +72,9 @@ const props = defineProps<Props>();
 const search = ref(props.filters.search || '');
 const statusFilter = ref(props.filters.status || '');
 const categoryFilter = ref(props.filters.category_id || '');
+const stockLevelFilter = ref(props.filters.stock_level || '');
+const hasFilters = computed(() => !!(search.value || statusFilter.value || categoryFilter.value || stockLevelFilter.value));
+const hasAppliedFilters = computed(() => Object.values(props.filters).some(Boolean));
 
 const applyFilters = () => {
     router.get(
@@ -71,6 +83,7 @@ const applyFilters = () => {
             search: search.value || undefined,
             status: statusFilter.value || undefined,
             category_id: categoryFilter.value || undefined,
+            stock_level: stockLevelFilter.value || undefined,
         },
         {
             preserveState: true,
@@ -83,23 +96,26 @@ const clearFilters = () => {
     search.value = '';
     statusFilter.value = '';
     categoryFilter.value = '';
+    stockLevelFilter.value = '';
     router.get('/inventory/items');
+};
+
+const filterByStockLevel = (level: 'low' | 'out') => {
+    stockLevelFilter.value = stockLevelFilter.value === level ? '' : level;
+    applyFilters();
 };
 
 const statusBadgeClass = (status: string) => {
     const classes: Record<string, string> = {
         available: 'bg-green-100 text-green-800',
         reserved: 'bg-yellow-100 text-yellow-800',
-        sold: 'bg-blue-100 text-blue-800',
         damaged: 'bg-red-100 text-red-800',
         expired: 'bg-gray-100 text-gray-800',
     };
     return classes[status] || 'bg-gray-100 text-gray-800';
 };
 
-const isLowStock = (item: Item) => {
-    return item.current_stock <= 0;
-};
+const isOutOfStock = (item: Item) => !item.is_open_order && item.current_stock - item.reserved_stock <= 0;
 
 const showAdjustModal = ref(false);
 const selectedItem = ref<Item | null>(null);
@@ -160,9 +176,40 @@ const adjustmentTypes = {
                     </template>
                 </PageHeader>
 
+                <!-- Stock alerts -->
+                <div v-if="stats.low_stock_count > 0 || stats.out_of_stock_count > 0" class="mb-4 flex flex-wrap gap-2">
+                    <button
+                        v-if="stats.low_stock_count > 0"
+                        type="button"
+                        @click="filterByStockLevel('low')"
+                        :class="[
+                            'inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-sm font-medium transition-colors',
+                            stockLevelFilter === 'low'
+                                ? 'border-orange-500 bg-orange-500 text-white'
+                                : 'border-orange-200 bg-orange-50 text-orange-800 hover:bg-orange-100 dark:border-orange-900/50 dark:bg-orange-900/20 dark:text-orange-300 dark:hover:bg-orange-900/40',
+                        ]"
+                    >
+                        <AlertTriangle :size="16" />
+                        {{ formatNumber(stats.low_stock_count) }} item perlu restock
+                    </button>
+                    <button
+                        v-if="stats.out_of_stock_count > 0"
+                        type="button"
+                        @click="filterByStockLevel('out')"
+                        :class="[
+                            'inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-sm font-medium transition-colors',
+                            stockLevelFilter === 'out'
+                                ? 'border-red-600 bg-red-600 text-white'
+                                : 'border-red-200 bg-red-50 text-red-800 hover:bg-red-100 dark:border-red-900/50 dark:bg-red-900/20 dark:text-red-300 dark:hover:bg-red-900/40',
+                        ]"
+                    >
+                        {{ formatNumber(stats.out_of_stock_count) }} item habis
+                    </button>
+                </div>
+
                 <!-- Filters -->
                 <div class="mb-6 rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-                    <div class="grid grid-cols-1 gap-4 md:grid-cols-4">
+                    <div class="grid grid-cols-1 gap-4 md:grid-cols-5">
                         <div>
                             <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">Cari</label>
                             <input
@@ -183,7 +230,6 @@ const adjustmentTypes = {
                                 <option value="">Semua Status</option>
                                 <option value="available">Available</option>
                                 <option value="reserved">Reserved</option>
-                                <option value="sold">Sold</option>
                                 <option value="damaged">Damaged</option>
                                 <option value="expired">Expired</option>
                             </select>
@@ -202,6 +248,18 @@ const adjustmentTypes = {
                             </select>
                         </div>
 
+                        <div>
+                            <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">Level Stok</label>
+                            <select
+                                v-model="stockLevelFilter"
+                                class="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm shadow-sm transition-all focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+                            >
+                                <option value="">Semua Level</option>
+                                <option value="low">Perlu restock (≤ stok minimum)</option>
+                                <option value="out">Habis</option>
+                            </select>
+                        </div>
+
                         <div class="flex items-end gap-2">
                             <button
                                 @click="applyFilters"
@@ -210,7 +268,7 @@ const adjustmentTypes = {
                                 Filter
                             </button>
                             <button
-                                v-if="search || statusFilter || categoryFilter"
+                                v-if="hasFilters"
                                 @click="clearFilters"
                                 class="rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
                                 title="Clear filters"
@@ -247,10 +305,16 @@ const adjustmentTypes = {
                                         <div>
                                             {{ item.name }}
                                             <span
-                                                v-if="isLowStock(item)"
+                                                v-if="isOutOfStock(item)"
                                                 class="ml-2 inline-flex items-center rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-800 dark:bg-red-900/30 dark:text-red-300"
                                             >
-                                                Low Stock
+                                                Habis
+                                            </span>
+                                            <span
+                                                v-else-if="item.is_low_stock"
+                                                class="ml-2 inline-flex items-center rounded-full bg-orange-100 px-2 py-0.5 text-xs font-medium text-orange-800 dark:bg-orange-900/30 dark:text-orange-300"
+                                            >
+                                                Perlu Restock
                                             </span>
                                         </div>
                                     </td>
@@ -262,6 +326,9 @@ const adjustmentTypes = {
                                             <span class="font-medium">{{ formatNumber(item.current_stock) }}</span>
                                             <span v-if="item.reserved_stock > 0" class="text-xs text-gray-500 dark:text-gray-400">
                                                 {{ formatNumber(item.reserved_stock) }} reserved
+                                            </span>
+                                            <span v-if="item.minimum_stock > 0" class="text-xs text-gray-500 dark:text-gray-400">
+                                                min. {{ formatNumber(item.minimum_stock) }}
                                             </span>
                                         </div>
                                     </td>
@@ -321,6 +388,37 @@ const adjustmentTypes = {
                             </tbody>
                         </table>
                     </div>
+
+                    <div
+                        v-if="items.last_page > 1"
+                        class="flex flex-col items-center justify-between gap-3 border-t border-gray-200 px-6 py-4 sm:flex-row dark:border-gray-700"
+                    >
+                        <p class="text-sm text-gray-500 dark:text-gray-400">
+                            Menampilkan {{ formatNumber(items.data.length) }} dari {{ formatNumber(items.total) }} item
+                        </p>
+                        <div class="flex flex-wrap items-center gap-1">
+                            <template v-for="link in items.links" :key="link.label">
+                                <Link
+                                    v-if="link.url"
+                                    :href="link.url"
+                                    preserve-scroll
+                                    :class="[
+                                        'rounded-lg border px-3 py-1.5 text-sm transition-colors',
+                                        link.active
+                                            ? 'border-indigo-600 bg-indigo-600 text-white'
+                                            : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600',
+                                    ]"
+                                >
+                                    <span v-html="link.label" />
+                                </Link>
+                                <span
+                                    v-else
+                                    class="rounded-lg border border-gray-200 px-3 py-1.5 text-sm text-gray-400 dark:border-gray-700 dark:text-gray-500"
+                                    v-html="link.label"
+                                />
+                            </template>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Empty State -->
@@ -334,8 +432,16 @@ const adjustmentTypes = {
                                 d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"
                             />
                         </svg>
-                        <h3 class="text-sm font-semibold text-gray-900 dark:text-gray-100">Belum ada inventory items</h3>
-                        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Mulai dengan menambahkan item pertama.</p>
+                        <template v-if="hasAppliedFilters">
+                            <h3 class="text-sm font-semibold text-gray-900 dark:text-gray-100">Tidak ada item yang cocok dengan filter</h3>
+                            <p v-if="filters.stock_level === 'low'" class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                                Peringatan restock hanya muncul untuk item yang punya Stok Minimum. Isi di halaman Edit Item.
+                            </p>
+                        </template>
+                        <template v-else>
+                            <h3 class="text-sm font-semibold text-gray-900 dark:text-gray-100">Belum ada inventory items</h3>
+                            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Mulai dengan menambahkan item pertama.</p>
+                        </template>
                     </div>
                 </div>
             </div>

@@ -168,14 +168,17 @@ const fmt = (value: number) => 'Rp ' + Number(value).toLocaleString('id-ID', { m
                     <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
                         <div class="mb-4 flex items-center justify-between">
                             <h2 class="text-sm font-semibold text-gray-700 dark:text-gray-300">Stok Hampir Habis</h2>
-                            <Link href="/inventory/items" class="text-xs text-indigo-600 hover:underline dark:text-indigo-400">Lihat semua</Link>
+                            <Link href="/inventory/items?stock_level=low" class="text-xs text-indigo-600 hover:underline dark:text-indigo-400"
+                                >Lihat semua</Link
+                            >
                         </div>
                         <div v-if="lowStockItems.length === 0" class="py-8 text-center text-sm text-gray-400">Semua stok aman</div>
                         <div v-else class="space-y-2">
-                            <div
+                            <Link
                                 v-for="item in lowStockItems"
                                 :key="item.id"
-                                class="flex items-center justify-between gap-2 rounded-lg bg-orange-50 px-3 py-2 dark:bg-orange-900/10"
+                                :href="`/inventory/items/${item.id}`"
+                                class="flex items-center justify-between gap-2 rounded-lg bg-orange-50 px-3 py-2 transition-colors hover:bg-orange-100 dark:bg-orange-900/10 dark:hover:bg-orange-900/20"
                             >
                                 <div class="min-w-0">
                                     <p class="truncate text-sm font-medium text-gray-900 dark:text-gray-100">{{ item.product_name }}</p>
@@ -187,7 +190,7 @@ const fmt = (value: number) => 'Rp ' + Number(value).toLocaleString('id-ID', { m
                                     </p>
                                     <p class="text-xs text-gray-400">min. {{ formatNumber(item.minimum_stock) }}</p>
                                 </div>
-                            </div>
+                            </Link>
                         </div>
                         <div v-if="lowStockItems.length === 0" class="mt-3">
                             <Link

@@ -42,6 +42,11 @@ class InventoryItem extends Model
         'lead_time_days',
     ];
 
+    /**
+     * Statuses excluded from low/out-of-stock alerts: these rows are written off, not restocked.
+     */
+    public const NON_RESTOCKABLE_STATUSES = ['damaged', 'expired'];
+
     protected $appends = [
         'current_stock',
         'reserved_stock',
@@ -124,7 +129,7 @@ class InventoryItem extends Model
 
     public function getIsLowStockAttribute(): bool
     {
-        return $this->current_quantity <= $this->minimum_stock;
+        return $this->isLowStock();
     }
 
     public function getTotalValueAttribute(): float
@@ -132,9 +137,15 @@ class InventoryItem extends Model
         return $this->current_quantity * $this->unit_cost;
     }
 
+    /**
+     * Mirror of scopeLowStock() for a loaded row.
+     */
     public function isLowStock(): bool
     {
-        return $this->current_quantity <= $this->minimum_stock;
+        return $this->minimum_stock > 0
+            && ! $this->is_open_order
+            && ! in_array($this->status, self::NON_RESTOCKABLE_STATUSES, true)
+            && ($this->current_quantity - $this->reserved_quantity) <= $this->minimum_stock;
     }
 
     public function isExpiringSoon(int $days = 7): bool
@@ -397,9 +408,27 @@ class InventoryItem extends Model
             ->where('expired_date', '<', now());
     }
 
+    /**
+     * Rows at or below their restock point: available stock (current - reserved) <= minimum_stock.
+     * Only rows with a minimum set alert, so sold-out batches nobody asked to watch stay quiet.
+     * Open-order rows need no stock and damaged/expired rows are not restocked.
+     */
     public function scopeLowStock($query)
     {
-        return $query->whereColumn('current_quantity', '<=', 'minimum_stock');
+        return $query->where('minimum_stock', '>', 0)
+            ->where('is_open_order', false)
+            ->whereNotIn('status', self::NON_RESTOCKABLE_STATUSES)
+            ->whereRaw('(current_quantity - reserved_quantity) <= minimum_stock');
+    }
+
+    /**
+     * Rows with no available stock left, regardless of minimum_stock.
+     */
+    public function scopeOutOfStock($query)
+    {
+        return $query->where('is_open_order', false)
+            ->whereNotIn('status', self::NON_RESTOCKABLE_STATUSES)
+            ->whereColumn('current_quantity', '<=', 'reserved_quantity');
     }
 
     public function getInventoryLocationIdAttribute(): ?int

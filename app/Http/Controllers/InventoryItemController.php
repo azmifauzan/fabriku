@@ -57,10 +57,12 @@ class InventoryItemController extends Controller
         // Filter by quality grade (mainly for garment)
         // Removed: quality_grade filtering
 
-        // Special filters
-        if ($request->get('low_stock')) {
-            $query->lowStock();
-        }
+        // Stock level: low = at/below minimum_stock, out = nothing available
+        match ($request->get('stock_level')) {
+            'low' => $query->lowStock(),
+            'out' => $query->outOfStock(),
+            default => null,
+        };
 
         if ($request->get('expiring_soon')) {
             $query->expiring(7); // Items expiring in next 7 days
@@ -75,13 +77,14 @@ class InventoryItemController extends Controller
         $sortDirection = $request->get('direction', 'desc');
         $query->orderBy($sortBy, $sortDirection);
 
-        $items = $query->paginate(self::DEFAULT_PER_PAGE);
+        $items = $query->paginate(self::DEFAULT_PER_PAGE)->withQueryString()
+            ->through(fn (InventoryItem $item) => $item->append('is_low_stock'));
 
         return Inertia::render('Inventory/Items/Index', [
             'items' => $items,
             'filters' => $request->only([
                 'search', 'status', 'category_id', 'location_id', 'inventory_location_id',
-                'low_stock', 'expiring_soon', 'expired',
+                'stock_level', 'expiring_soon', 'expired',
             ]),
             'locations' => InventoryLocation::active()->orderBy('name')->get(['id', 'name', 'code', 'capacity']),
             'categories' => InventoryItemCategory::active()->orderBy('sort_order')->orderBy('name')->get(['id', 'name']),
@@ -89,6 +92,7 @@ class InventoryItemController extends Controller
                 'total_items' => InventoryItem::count(),
                 'total_stock' => InventoryItem::sum('current_quantity'),
                 'low_stock_count' => InventoryItem::lowStock()->count(),
+                'out_of_stock_count' => InventoryItem::outOfStock()->count(),
                 'expiring_soon_count' => InventoryItem::expiring(7)->count(),
                 'expired_count' => InventoryItem::expired()->count(),
             ],

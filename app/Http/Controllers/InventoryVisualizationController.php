@@ -37,7 +37,7 @@ class InventoryVisualizationController extends Controller
                         'name' => $item->product_name,
                         'quantity' => $item->current_quantity,
                         'reserved' => $item->reserved_quantity,
-                        'is_low_stock' => $item->current_quantity <= $item->minimum_stock,
+                        'is_low_stock' => $item->isLowStock(),
                         'image_url' => $item->image_url,
                     ]),
                 ];

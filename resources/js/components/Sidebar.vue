@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useBusinessContext } from '@/composables/useBusinessContext';
+import { formatNumber } from '@/lib/utils';
 import { Link, usePage } from '@inertiajs/vue3';
 import {
     BarChart3,
@@ -9,16 +10,16 @@ import {
     ChevronRight,
     CreditCard,
     Factory,
+    Globe2,
     Home,
     Package,
     Settings,
     ShoppingBag,
     ShoppingCart,
     Warehouse,
-    Globe2,
     X,
 } from 'lucide-vue-next';
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch, type Component } from 'vue';
 
 const props = defineProps<{
     isOpen: boolean;
@@ -45,6 +46,8 @@ const userPermissions = computed(() => {
     return user?.permissions ?? [];
 });
 
+const lowStockCount = computed(() => (page.props.low_stock_count as number | null) ?? 0);
+
 const isAdmin = computed(() => {
     const user = (page.props.auth as any)?.user;
     return user?.role === 'admin';
@@ -57,7 +60,20 @@ const hasPermission = (permissionSlug: string): boolean => {
     return userPermissions.value.includes(permissionSlug);
 };
 
-const allMenuItems = computed(() => {
+interface NavChild {
+    name: string;
+    href: string;
+    permission: string | null;
+    adminOnly?: boolean;
+    badge?: number;
+}
+
+interface NavItem extends NavChild {
+    icon?: Component;
+    children?: NavChild[];
+}
+
+const allMenuItems = computed((): NavItem[] => {
     const retail = isRetailMode.value;
     const hasMaterial = isModuleEnabled('material');
     const hasPreparation = isModuleEnabled('preparation');
@@ -172,11 +188,13 @@ const allMenuItems = computed(() => {
             href: '/inventory',
             icon: Warehouse,
             permission: 'inventory.view',
+            badge: lowStockCount.value,
             children: [
                 {
                     name: 'Items',
                     href: '/inventory/items',
                     permission: 'inventory.view',
+                    badge: lowStockCount.value,
                 },
                 {
                     name: 'Visualisasi',
@@ -305,8 +323,9 @@ const isParentActive = (item: any) => {
 // Auto-expand parent menu if child is active
 const checkAndExpandActiveMenu = () => {
     menuItems.value.forEach((item) => {
-        if (item.children) {
-            const hasActiveChild = item.children.some((child: any) => isChildActive(child.href, item.children));
+        const children = item.children;
+        if (children) {
+            const hasActiveChild = children.some((child) => isChildActive(child.href, children));
             if (hasActiveChild && !expandedMenus.value.includes(item.href)) {
                 expandedMenus.value.push(item.href);
             }
@@ -417,16 +436,27 @@ const handleLinkClick = () => {
                         @click="toggleMenu(item.href)"
                     >
                         <div class="flex items-center gap-3">
-                            <component
-                                :is="item.icon"
-                                :size="20"
-                                :class="[
-                                    'flex-shrink-0',
-                                    isParentActive(item) ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-500 dark:text-gray-400',
-                                ]"
-                            />
+                            <span class="relative flex-shrink-0">
+                                <component
+                                    :is="item.icon"
+                                    :size="20"
+                                    :class="isParentActive(item) ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-500 dark:text-gray-400'"
+                                />
+                                <span
+                                    v-if="item.badge && !(isMobile || isOpen)"
+                                    class="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-orange-500 ring-2 ring-white dark:ring-gray-800"
+                                    :title="`${item.badge} item perlu restock`"
+                                />
+                            </span>
                             <span v-if="isMobile || isOpen" class="text-sm font-medium whitespace-nowrap">
                                 {{ item.name }}
+                            </span>
+                            <span
+                                v-if="item.badge && (isMobile || isOpen) && !isMenuExpanded(item.href)"
+                                class="rounded-full bg-orange-100 px-2 py-0.5 text-xs font-semibold text-orange-700 dark:bg-orange-900/30 dark:text-orange-300"
+                                :title="`${item.badge} item perlu restock`"
+                            >
+                                {{ formatNumber(item.badge) }}
                             </span>
                         </div>
                         <ChevronDown
@@ -454,7 +484,16 @@ const handleLinkClick = () => {
                             ]"
                             @click="handleLinkClick"
                         >
-                            {{ child.name }}
+                            <span class="flex items-center justify-between gap-2">
+                                {{ child.name }}
+                                <span
+                                    v-if="child.badge"
+                                    class="rounded-full bg-orange-100 px-2 py-0.5 text-xs font-semibold text-orange-700 dark:bg-orange-900/30 dark:text-orange-300"
+                                    :title="`${child.badge} item perlu restock`"
+                                >
+                                    {{ formatNumber(child.badge) }}
+                                </span>
+                            </span>
                         </Link>
                     </div>
                 </div>
